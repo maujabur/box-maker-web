@@ -56,11 +56,28 @@
   const keyEntries = list => list.filter(e => e.qty > 0).map(e => [e.name, e.qty, e.box, e.excluir]);
 
   // Linhas -> jobs de G.planSetup / G.layout / G.toCSV
+  // (id da linha vai junto: cada peça do plano sabe de que linha veio, ver markDone)
   const toJobs = entries => entries.map(e => ({
-    res: e.res, qty: e.qty, excl: e.excluir, name: e.name, pieceGrain: e.box.pieceGrain || {}, t: e.box.t, kerf: e.box.kerf,
+    id: e.id, res: e.res, qty: e.qty, excl: e.excluir, name: e.name, pieceGrain: e.box.pieceGrain || {}, t: e.box.t, kerf: e.box.kerf,
   }));
 
-  const api = { PIECE_KEYS, cleanExcl, leftOf, totalLeft, totalAll, hasWork, normalizeEntry, normalizeList, cloneEntry, activeEntries, keyEntries, toJobs };
+  // Marca como feitas as peças de uma chapa: soma 1 em "excluir" da linha de cada peça (nunca passa da quantidade
+  // da linha). items: [{ entry: id da linha, piece: nome interno da peça }], como vêm das peças do plano.
+  // Devolve { done, skipped }: skipped = peças que não puderam ser marcadas (linha que não existe mais, peça
+  // desconhecida ou já toda excluída). Muda as linhas de `list`.
+  function markDone(list, items) {
+    const byId = new Map(list.map(e => [e.id, e]));
+    let done = 0, skipped = 0;
+    for (const it of items) {
+      const e = byId.get(it.entry);
+      if (!e || !PIECE_KEYS.includes(it.piece) || leftOf(e, it.piece) <= 0) { skipped++; continue; }
+      e.excluir = Object.assign({}, e.excluir, { [it.piece]: ((e.excluir && e.excluir[it.piece]) || 0) + 1 });
+      done++;
+    }
+    return { done, skipped };
+  }
+
+  const api = { PIECE_KEYS, cleanExcl, leftOf, totalLeft, totalAll, hasWork, normalizeEntry, normalizeList, cloneEntry, activeEntries, keyEntries, toJobs, markDone };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.BoxCut = api;
 })(typeof window !== 'undefined' ? window : globalThis);

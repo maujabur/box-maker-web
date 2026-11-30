@@ -35,6 +35,7 @@ O plano organiza as peças em chapas. Critério: menos chapas; depois a maior so
 - **Indicadores:** chapas, aproveitamento de cada chapa e do trabalho, material restante, maior sobra de cada chapa e do trabalho. Na tela, as sobras aproveitáveis aparecem destacadas com as dimensões (nunca nos arquivos de corte).
 - **Lista de corte:** "Adicionar ao corte" (no topo) guarda a caixa do painel. Na aba "Peças para corte", o botão "Lista de corte" abre a lista, com nome e quantidade de cada caixa (0 = guardada, fora do plano) e as ações editar, atualizar, duplicar e remover. Com a lista vazia, o plano usa a caixa do painel.
 - **Excluir peças do plano:** em cada linha da lista, tira unidades de uma peça específica (já produzidas ou adiadas). Exemplo: com 3 caixas e uma lateral esquerda já pronta, exclua 1 da Esquerda e o plano e o CSV passam a ter 2 laterais esquerdas e 3 de cada outra peça.
+- **Marcar como cortada:** botão no cabeçalho de cada chapa, para o improviso da operação. Depois de cortar uma chapa, ele coloca todas as peças dela em "Excluir" da lista (pede confirmação) e o plano das que restam é refeito, e aí dá para mudar o tamanho da chapa. Só vale com o plano em dia. Com a lista vazia, a caixa do painel entra na lista para guardar o que já foi cortado. Para desfazer, use "Excluir peças do plano" na linha da lista.
 - **Espessuras diferentes** vão para chapas separadas (um arquivo por espessura).
 - **Zoom** das chapas: acima delas (inteira, largura ou %).
 

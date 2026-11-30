@@ -474,7 +474,7 @@
   const pieceQty = (qty, excl, name) => Math.max(0, qty - ((excl && excl[name]) || 0));
   function jobsOf(input, cfg) {
     if (input && Array.isArray(input.jobs)) {
-      return input.jobs.map(j => ({ res: j.res, qty: Math.min(999, Math.max(0, Math.round(+j.qty || 0))), name: j.name || '', pieceGrain: j.pieceGrain || {}, excl: exclOf(j) }))
+      return input.jobs.map(j => ({ id: j.id == null ? null : j.id, res: j.res, qty: Math.min(999, Math.max(0, Math.round(+j.qty || 0))), name: j.name || '', pieceGrain: j.pieceGrain || {}, excl: exclOf(j) }))
         .filter(j => j.qty > 0);
     }
     return [{ res: input, qty: Math.min(999, Math.max(1, Math.round(+cfg.qty || 1))), name: '', pieceGrain: cfg.pieceGrain || {}, excl: {} }];
@@ -525,7 +525,8 @@
       const b = bbox(poly);
       const dx = ox - b.x0, dy = oy - b.y0;
       return {
-        name: pc.name, label: pc.label, box: pc.box, job: pc.job,
+        // entry/piece: de que linha da lista e que peça da caixa é (para "marcar como cortada")
+        name: pc.name, label: pc.label, box: pc.box, job: pc.job, entry: jobs[pc.job].id, piece: pc.p.name,
         rotated: !!rot, grained: grain !== 'none' && pc.g !== 'none',
         poly: poly.map(q => [q[0] + dx, q[1] + dy]),
         holes: holes.map(h => Object.assign(h, { cx: h.cx + dx, cy: h.cy + dy })),

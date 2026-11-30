@@ -1140,6 +1140,15 @@
       title.querySelector('small').textContent = names;
       const btns = document.createElement('span');
       btns.className = 'sheet-btns';
+      if (!sh.oversize) {
+        const done = document.createElement('button');
+        done.className = 'btn small';
+        done.textContent = 'Marcar como cortada';
+        done.title = 'Esta chapa já foi cortada: tira as peças dela do plano, e o que resta é replanejado (por exemplo, em outra chapa)';
+        done.onclick = () => markSheetDone(sh, which);
+        done.disabled = !!stale || !planCurrent() || plan.lay !== lay;
+        btns.append(done);
+      }
       for (const fmt of ['svg', 'dxf']) {
         const b = document.createElement('button');
         b.className = 'btn small primary';
@@ -1273,6 +1282,35 @@
     if (!confirm(`Remover "${e.name}" da lista de corte?`)) return;
     cfg.cutList.splice(cfg.cutList.indexOf(e), 1);
     if (cfg.editing === e.id) cfg.editing = null;
+    listChanged();
+  }
+  // "Marcar como cortada": as peças de uma chapa já foram cortadas. Cada uma entra em "Excluir" da sua linha da
+  // lista (como se tivessem sido produzidas antes), e o plano das que restam é refeito, inclusive com outra chapa.
+  // Só vale com o plano em dia: as peças mostradas precisam ser as que o plano calculou.
+  function markSheetDone(sh, which) {
+    if (!plan || !planCurrent() || sh.oversize) return;
+    const items = sh.items.map(it => ({ entry: it.entry, piece: it.piece }));
+    const n = items.length;
+    if (!confirm(`Marcar as ${n} ${n === 1 ? 'peça' : 'peças'} de "${which}" como cortadas?\n\nElas saem do plano e as restantes são replanejadas. Para desfazer: Lista de corte > Excluir peças do plano.`)) return;
+    flushUpdate();
+    let created = null;
+    if (!cfg.cutList.length) {
+      // sem lista, o plano usa a caixa do painel: ela passa a ser uma linha, para guardar o que já foi cortado
+      if (!last) { toast('A caixa do painel tem erro: corrija antes de marcar peças como cortadas.'); return; }
+      created = { id: uid(), name: uniqueName(boxName(cfg)), qty: 1, excluir: {}, box: boxOf(cfg) };
+      cfg.cutList.push(created);
+      cfg.editing = created.id;
+      items.forEach(it => { it.entry = created.id; });
+    }
+    const r = BC.markDone(cfg.cutList, items);
+    if (!r.done) {
+      if (created) { cfg.cutList.pop(); cfg.editing = null; }
+      toast('Nenhuma peça pôde ser marcada: a lista de corte mudou depois deste plano.');
+      return;
+    }
+    const s = r.done === 1 ? '' : 's';
+    toast(`${plural(r.done, 'peça marcada', 'peças marcadas')} como cortada${s}.` + (r.skipped ? ` ${plural(r.skipped, 'peça ficou', 'peças ficaram')} de fora (já excluída${r.skipped === 1 ? '' : 's'} ou fora da lista).` : '')
+      + (created ? ` A caixa do painel entrou na lista de corte como "${created.name}".` : ''));
     listChanged();
   }
   // resumo na barra de ferramentas das chapas (abre a gaveta)
