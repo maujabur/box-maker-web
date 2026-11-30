@@ -192,3 +192,20 @@ para a Fase E.
 - Custos, preço por chapa e orçamento.
 - Trajetória do laser e fusão de linhas (já fora do motor).
 - Nesting poligonal (previsto em [motor.md](motor.md)).
+
+## 8. Ideias em estudo
+
+Ainda sem decisão nem prazo. Entram aqui para não se perderem; cada uma vira decisão (D*n*) e fase quando for desenhada.
+
+### 8.1 Encaixe topo/fundo (dentes estendidos)
+
+**Ideia.** Estender os dentes do topo (da tampa) e fazer um fundo compatível, de modo que as duas pontas da caixa se encaixem. O uso pretendido é, por exemplo, empilhar caixas ou fechar uma pela outra, a confirmar.
+
+**A verificar antes de desenhar:**
+
+- A geometria: de que lado ficam os dentes estendidos, quanto avançam e como o fundo recebe (rasgos? dentes complementares?). Não está definido.
+- Como isso convive com o que existe hoje: modos do fundo (`bottomMode`) e da tampa (`lidPos`, recuo e ajuste), canto mínimo de duas espessuras, kerf e interferência.
+- Se o encaixe vale para uma caixa sobre outra do mesmo modelo, ou também entre modelos diferentes.
+- Efeito no plano de corte: as peças ganham dentes mais longos, então o retângulo envolvente cresce. O motor não muda (usa só o retângulo envolvente).
+
+**Relação com as fases.** Mexe em `build()` e nas junções, como a Fase E (dentes por face, etapa 2). Provavelmente deve ser desenhada junto com ela, para as duas regras de "quem cobre quem" não se contradizerem (ver D12).
