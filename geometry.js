@@ -97,6 +97,53 @@
     return out;
   }
 
+  /*
+   * Arredonda cantos de um polígono anti-horário com concordância de raio r (arco tangente às duas arestas).
+   * corners: pontos [x, y] que identificam os vértices a arredondar (comparados por coordenada).
+   * O raio é reduzido quando a aresta vizinha é curta demais para a tangência (o arco nunca passa do vértice
+   * seguinte). O arco vira uma sequência de segmentos com flecha de no máximo 0,005 mm, de modo que SVG, DXF,
+   * offset de kerf e visualização 3D tratam o contorno como qualquer outra polilinha.
+   * Devolve { poly, radius }: radius = menor raio realmente aplicado (r se nenhum foi reduzido; r se não houve canto).
+   */
+  function roundCorners(poly, corners, r) {
+    if (!(r > 0)) return { poly: poly.map(p => [p[0], p[1]]), radius: r };
+    const n = poly.length;
+    const isCorner = p => corners.some(c => Math.abs(c[0] - p[0]) < 1e-6 && Math.abs(c[1] - p[1]) < 1e-6);
+    const out = [];
+    let used = r;
+    for (let i = 0; i < n; i++) {
+      const V = poly[i];
+      if (!isCorner(V)) { out.push([V[0], V[1]]); continue; }
+      const A = poly[(i + n - 1) % n], C = poly[(i + 1) % n];
+      const l1 = Math.hypot(A[0] - V[0], A[1] - V[1]), l2 = Math.hypot(C[0] - V[0], C[1] - V[1]);
+      const u1 = [(A[0] - V[0]) / l1, (A[1] - V[1]) / l1], u2 = [(C[0] - V[0]) / l2, (C[1] - V[1]) / l2];
+      const cosA = Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1]));
+      const ang = Math.acos(cosA); // ângulo interno do canto
+      if (!(ang > 1e-3) || !(ang < Math.PI - 1e-3)) { out.push([V[0], V[1]]); continue; }
+      const tn = Math.tan(ang / 2);
+      const re = Math.min(r, Math.min(l1, l2) * tn);
+      used = Math.min(used, re);
+      const d = re / tn; // distância do vértice aos pontos de tangência
+      const T1 = [V[0] + u1[0] * d, V[1] + u1[1] * d], T2 = [V[0] + u2[0] * d, V[1] + u2[1] * d];
+      const bx = u1[0] + u2[0], by = u1[1] + u2[1], bl = Math.hypot(bx, by);
+      const k = re / Math.sin(ang / 2) / bl;
+      const cx = V[0] + bx * k, cy = V[1] + by * k;
+      const a1 = Math.atan2(T1[1] - cy, T1[0] - cx);
+      let sweep = Math.atan2(T2[1] - cy, T2[0] - cx) - a1;
+      while (sweep > Math.PI) sweep -= 2 * Math.PI;
+      while (sweep <= -Math.PI) sweep += 2 * Math.PI;
+      const step = 2 * Math.acos(Math.max(0, 1 - 0.005 / re)); // flecha máxima de 0,005 mm
+      const segs = Math.max(4, Math.min(90, Math.ceil(Math.abs(sweep) / Math.max(step, 1e-3))));
+      out.push(T1);
+      for (let s = 1; s < segs; s++) {
+        const a = a1 + (sweep * s) / segs;
+        out.push([cx + re * Math.cos(a), cy + re * Math.sin(a)]);
+      }
+      out.push(T2);
+    }
+    return { poly: cleanPoly(out), radius: used };
+  }
+
   // ---------- arestas com dentes ----------
 
   /*
@@ -222,6 +269,9 @@
     const zlo = bot === 'plateTabs' ? 0 : t;
     const zhi = (lid === 'wallTabs' || lid === 'overlay') ? H - t : H;
     if (hasLid && cl < 0) throw fail('Recuo da tampa não pode ser negativo.', ['lidClearance']);
+    // raio dos cantos da tampa (0 ou ausente = cantos vivos; o padrão de 2 mm é do app, ver app.js)
+    const rLid = +cfg.lidRadius || 0;
+    if (hasLid && rLid < 0) throw fail('Raio dos cantos da tampa não pode ser negativo.', ['lidRadius']);
     if (lid !== 'none' && lid !== 'overlay') {
       if (W - 2 * lg <= 0 || D - 2 * lg <= 0) throw fail('Recuo da tampa grande demais: o retângulo-guia da tampa não tem tamanho.', ['lidClearance', 'W', 'D', 't']);
     }
@@ -327,7 +377,14 @@
     // mesma proporção, mantendo o centro, até o furo caber na área útil (fora da faixa de encaixe).
     const holeFixes = {};
     const panels = specs.map(sp => {
-      const nominal = buildOutline(sp.rect, sp.edges, t);
+      let nominal = buildOutline(sp.rect, sp.edges, t);
+      if (sp.name === 'lid' && rLid > 0) {
+        // cantos externos da tampa arredondados; o kerf entra depois, sobre o contorno já arredondado
+        const { x0, y0, x1, y1 } = sp.rect;
+        const rr = roundCorners(nominal, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], rLid);
+        nominal = rr.poly;
+        if (rr.radius < rLid - 1e-9) warn('info', `Cantos da tampa: raio de ${rLid} mm não cabe ao lado dos dentes; desenhado com ${rr.radius.toFixed(2)} mm.`, { keys: ['lidRadius'] });
+      }
       const poly = offsetPoly(nominal, comp);
       const holes = [];
       const isWall = SIDES.indexOf(sp.name) >= 0;
@@ -773,7 +830,7 @@
     return { W, D, H };
   }
 
-  const api = { pieceQty, combineSheets, toCSV, toothLayout, outerDims, build, layout, layoutSteps, planSetup, toSVG, toDXF, oddCount, offsetPoly, buildOutline, FACE_NAME };
+  const api = { pieceQty, combineSheets, toCSV, toothLayout, outerDims, build, layout, layoutSteps, planSetup, toSVG, toDXF, oddCount, offsetPoly, roundCorners, buildOutline, FACE_NAME };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.BoxGeom = api;
 })(typeof window !== 'undefined' ? window : globalThis);
