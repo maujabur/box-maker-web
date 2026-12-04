@@ -401,3 +401,12 @@ details.m-info > summary::after { background: #5b8fe0; }
 .opt-pop[hidden] { display: none; }
 .opt-pop .opt-head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
 .opt-pop > label { margin-top: 8px; }
+
+/* ---------- tour guiado (driver.js) ---------- */
+.driver-popover.tour-pop { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; max-width: min(340px, calc(100vw - 24px)); font-family: inherit; }
+.driver-popover.tour-pop .driver-popover-title { color: var(--ink); font-size: 15px; }
+.driver-popover.tour-pop .driver-popover-description, .driver-popover.tour-pop .driver-popover-progress-text { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.driver-popover.tour-pop .driver-popover-description b { color: var(--ink); }
+.driver-popover.tour-pop button:not(.driver-popover-close-btn) { background: var(--accent-soft); color: var(--accent-hover); border: 1px solid #9db9e8; border-radius: 6px; text-shadow: none; padding: 4px 10px; }
+.driver-popover.tour-pop .driver-popover-next-btn, .driver-popover.tour-pop .driver-popover-done-btn { background: var(--accent); color: #fff; border-color: var(--accent); }
+.driver-popover.tour-pop .driver-popover-next-btn:hover, .driver-popover.tour-pop .driver-popover-done-btn:hover { background: var(--accent-hover); }

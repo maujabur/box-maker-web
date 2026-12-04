@@ -6,6 +6,7 @@
 <title>Box Maker – caixas para corte a laser</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="alternate icon" href="favicon.ico">
+<link rel="stylesheet" href="vendor/driver.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -38,6 +39,7 @@
     <button id="load-json" class="btn ghost">Abrir projeto</button>
     <button id="reset" class="btn ghost" title="Volta só a caixa do painel aos valores padrão (a lista de corte e as opções da chapa ficam)">Restaurar caixa</button>
     <span class="sep"></span>
+    <button id="tour-btn" class="btn ghost" title="Tour guiado pela interface (funciona offline)">Tour</button>
     <a class="btn ghost" href="https://github.com/maujabur/box-maker-web#readme" target="_blank" rel="noopener" title="Instruções de uso e documentação no GitHub (precisa de internet; offline, veja o README.md na pasta do programa)">Ajuda (README)</a>
     <input type="file" id="file-json" accept=".json,application/json" hidden>
   </div>
@@ -239,5 +241,7 @@
 <script src="cutlist.js"></script>
 <script src="view3d.js"></script>
 <script src="app.js"></script>
+<script src="vendor/driver.js.iife.js"></script>
+<script src="tour.js"></script>
 </body>
 </html>

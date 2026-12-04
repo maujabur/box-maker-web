@@ -14,6 +14,8 @@ Por Mauricio Jabur – MauMaker. Built with Kiro.
 4. Baixe o resultado: **Baixar SVG** ou **Baixar DXF** (botões do topo) para cortar, **Baixar CSV** para organizar o corte em outro programa.
 5. Para várias caixas no mesmo plano, use **Adicionar ao corte** (veja "Plano de corte e lista de corte").
 
+O botão **Tour**, no topo, faz uma visita guiada pela interface (driver.js, embutido em `vendor/`).
+
 O projeto fica salvo automaticamente no navegador (localStorage). Use **Salvar projeto** / **Abrir projeto** para guardar em arquivo (JSON).
 
 ## O que dá para configurar
@@ -70,6 +72,7 @@ Estrutura do projeto:
 - `geometry.js` — toda a geometria (dentes, furos), preparação do plano de corte e exportação SVG/DXF/CSV. Sem dependências.
 - `packing/` — motor do plano de corte (estratégias, classificação, busca, Web Worker). Sem dependências; ver [docs/motor.md](docs/motor.md).
 - `view3d.js` — visualização 3D (usa `vendor/three.min.js`).
-- `vendor/` — three.js (MIT), embutido para funcionar offline/GitHub Pages.
+- `tour.js` — tour guiado (usa `vendor/driver.js.iife.js`). Para abrir sozinho na primeira visita, troque `AUTO_FIRST_VISIT` para `true` no início do arquivo.
+- `vendor/` — three.js e driver.js (MIT), embutido para funcionar offline/GitHub Pages.
 - `tests/` — testes e benchmarks (Node 18+, sem dependências): `node --test tests/` e `node tests/bench.js`.
 - `docs/` — documentação técnica do motor, benchmarks, [estratégia de testes](docs/testes.md) e [planejamento de materiais e chapas](docs/evolucao-materiais.md).
