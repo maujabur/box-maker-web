@@ -2,8 +2,8 @@
 (function () {
   'use strict';
 
-  // Para abrir o tour sozinho na primeira visita, troque para true.
-  const AUTO_FIRST_VISIT = false;
+  // Abre o tour sozinho na primeira visita (troque para false para só abrir pelo botão).
+  const AUTO_FIRST_VISIT = true;
   const SEEN_KEY = 'boxmaker.tourSeen';
 
   const lib = window.driver && window.driver.js;
