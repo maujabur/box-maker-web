@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Box Maker – modelo 3D para CAD</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.3rem; }
+  fieldset { border: 1px solid #ccc; border-radius: 6px; margin: 1rem 0; }
+  label { display: block; margin: .3rem 0; }
+  button { font: inherit; padding: .5rem 1rem; cursor: pointer; }
+  #msg { margin-top: 1rem; white-space: pre-wrap; }
+  .err { color: #b00020; }
+  code { background: #f2f2f2; padding: 0 .25em; }
+</style>
+</head>
+<body>
+<h1>Modelo 3D da caixa (STEP, STL, 3MF)</h1>
+<p>Página sem link na interface. Gera o modelo 3D para Fusion, SolidWorks, Tinkercad etc., em mm, com as peças no tamanho nominal (sem kerf). Nada é enviado a servidor algum.</p>
+
+<fieldset>
+  <legend>Projeto</legend>
+  <label><input type="radio" name="src" value="local" checked> Projeto aberto neste navegador (o do <code>index.html</code>)</label>
+  <label><input type="radio" name="src" value="file"> Arquivo salvo (<code>.json</code>): <input type="file" id="file" accept=".json,application/json"></label>
+  <label>Caixa: <select id="box"><option value="painel">Caixa do painel</option></select></label>
+</fieldset>
+
+<fieldset>
+  <legend>Saída</legend>
+  <label>Formato:
+    <select id="fmt">
+      <option value="step">STEP (sólidos, para CAD)</option>
+      <option value="3mf">3MF (malha, com nome das peças)</option>
+      <option value="stl">STL (malha)</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="parts"> Um arquivo por peça</label>
+  <label>Explodir (mm): <input type="number" id="explode" min="0" value="0" step="5" style="width:6rem"></label>
+</fieldset>
+
+<button id="go">Baixar</button>
+<div id="msg" role="status"></div>
+
+<p><small>Link direto: <code>modelo3d.html?f=step</code> baixa na hora o projeto deste navegador. Outros parâmetros: <code>f=stl|3mf|step</code>, <code>box=N</code> (caixa N da lista de corte), <code>parts=1</code>, <code>explode=mm</code>.</small></p>
+
+<script src="geometry.js"></script>
+<script src="model3d.js"></script>
+<script>
+(function () {
+  'use strict';
+  const M = window.BoxModel3D;
+  const STORE = 'boxmaker.cfg.v1';
+  const $ = s => document.querySelector(s);
+  const msg = (t, err) => { const m = $('#msg'); m.textContent = t; m.className = err ? 'err' : ''; };
+  const slug = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || 'caixa';
+
+  let fileProj = null, fileName = 'caixa';
+  function currentProject() {
+    if (document.querySelector('input[name=src]:checked').value === 'file') {
+      if (!fileProj) throw new Error('Escolha o arquivo do projeto (.json).');
+      return { proj: fileProj, name: fileName };
+    }
+    let raw = null;
+    try { raw = localStorage.getItem(STORE); } catch (e) { /* ignora */ }
+    if (!raw) throw new Error('Este navegador não tem projeto salvo. Abra o index.html primeiro, ou escolha um arquivo .json.');
+    return { proj: JSON.parse(raw), name: 'caixa' };
+  }
+
+  function fillBoxes() {
+    const sel = $('#box'), keep = sel.value;
+    sel.innerHTML = '';
+    let boxes = [];
+    try { boxes = M.projectBoxes(currentProject().proj); } catch (e) { /* ainda sem projeto */ }
+    const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.append(o); };
+    add('painel', 'Caixa do painel');
+    if (boxes.length > 1) add('lista', 'Todas as caixas da lista de corte');
+    boxes.slice(1).forEach(b => add(String(b.index), `${b.index}. ${b.name}`));
+    if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+  }
+
+  function download(name, data, mime) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: mime }));
+    a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function run(o) {
+    const { proj, name } = currentProject();
+    const boxes = M.projectBoxes(proj);
+    let chosen;
+    if (o.box === 'painel') chosen = [boxes[0]];
+    else if (o.box === 'lista') chosen = boxes.slice(1);
+    else chosen = boxes.filter(b => String(b.index) === String(o.box));
+    if (!chosen.length) throw new Error('Caixa não encontrada neste projeto.');
+    const notes = [];
+    let files = 0;
+    chosen.forEach(b => {
+      const r = M.solids(b.box, { explode: o.explode, colors: M.viewColors(proj) });
+      r.warnings.concat(r.skipped).forEach(w => notes.push(`(${b.name}) ${w}`));
+      const label = chosen.length > 1 || !b.panel ? `${name}_${slug(b.name)}` : name;
+      const groups = o.parts ? r.solids.map(s => ({ suffix: '_' + slug(s.name), list: [s] })) : [{ suffix: '', list: r.solids }];
+      groups.forEach(g => {
+        const e = M.encode(o.fmt, g.list, label + g.suffix);
+        // vários arquivos: um pequeno intervalo (alguns navegadores bloqueiam downloads simultâneos)
+        setTimeout(() => download(`${label}${g.suffix}.${e.ext}`, e.data, e.mime), files * 400);
+        files++;
+      });
+    });
+    return `${files} arquivo(s) gerado(s).` + (notes.length ? '\n\nAvisos:\n- ' + notes.join('\n- ') : '');
+  }
+
+  $('#go').onclick = () => {
+    try { msg(run({ fmt: $('#fmt').value, box: $('#box').value, parts: $('#parts').checked, explode: Math.max(0, +$('#explode').value || 0) })); }
+    catch (e) { msg(e.message, true); }
+  };
+  $('#file').onchange = ev => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try { fileProj = JSON.parse(r.result); fileName = slug(f.name.replace(/\.json$/i, '')); document.querySelector('input[name=src][value=file]').checked = true; fillBoxes(); msg('Projeto carregado.'); }
+      catch (e) { fileProj = null; msg('Arquivo inválido: ' + e.message, true); }
+    };
+    r.readAsText(f);
+  };
+  document.querySelectorAll('input[name=src]').forEach(r => r.onchange = fillBoxes);
+
+  fillBoxes();
+  // link direto: ?f=step baixa na hora o projeto do navegador
+  const q = new URLSearchParams(location.search);
+  if (q.has('f')) {
+    const f = q.get('f').toLowerCase();
+    $('#fmt').value = M.FORMATS[f] ? f : 'step';
+    $('#parts').checked = q.get('parts') === '1';
+    $('#explode').value = Math.max(0, +q.get('explode') || 0);
+    try { msg(run({ fmt: $('#fmt').value, box: q.get('box') || 'painel', parts: $('#parts').checked, explode: +$('#explode').value })); }
+    catch (e) { msg(e.message, true); }
+  }
+})();
+</script>
+</body>
+</html>

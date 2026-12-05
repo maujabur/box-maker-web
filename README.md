@@ -47,6 +47,11 @@ Detalhes do motor em [docs/motor.md](docs/motor.md); números em [docs/benchmark
 - **SVG / DXF** (botões do topo): um arquivo com todas as chapas do plano de corte, empilhadas, cada uma com um contorno de referência em azul (camada `CHAPA` no DXF). As peças individuais de cada chapa também podem ser baixadas separadamente, na aba "Peças para corte".
 - **CSV**: lista de peças (sem furos/dentes) da caixa do painel ou de todas as caixas da lista de corte, com as quantidades, no formato de importação do [Cutlist Optimizer](https://www.opticutter.com/cut-list-optimizer/import/csv) (opticutter.com), para organizar o corte de várias caixas de uma vez.
 - **JSON**: salva/abre a configuração completa do projeto.
+- **Modelo 3D (STEP, STL, 3MF)**: para Fusion, SolidWorks, FreeCAD, Tinkercad etc. Não há botão na interface, de propósito. Há duas formas de baixar, partindo do projeto salvo:
+  - **Linha de comando** (Node 18+): `node tools/box3d.js projeto.json` gera `projeto.step`. Opções: `-f step|stl|3mf|all`, `-o pasta`, `--box painel|lista|N|nome` (a caixa do painel ou as da lista de corte), `--partes` (um arquivo por peça), `--explodir mm`, `--list` (mostra as caixas do arquivo).
+  - **Página não divulgada** `modelo3d.html` (sem link na interface): escolhe o projeto aberto no navegador ou um arquivo `.json`. O link `modelo3d.html?f=step` baixa na hora o projeto do navegador (também `f=stl|3mf`, `box=N`, `parts=1`, `explode=mm`).
+  - **STEP** traz cada peça como sólido (o melhor para CAD); **3MF** e **STL** são malhas, e o 3MF guarda o nome de cada peça.
+  - **Cores:** STEP e 3MF levam a cor de cada peça escolhida na aba "Montagem 3D" (lida do projeto salvo). O STL não tem onde guardar cor. Transparente/sólida e "explodir" da tela não entram; use `--explodir` se quiser a vista explodida. Unidade: mm; X = comprimento, Y = largura, Z = altura (para cima). As peças saem montadas, no tamanho nominal (sem kerf), com dentes e furos; os furos oblongos e os cantos da tampa são polígonos de muitos lados, não arcos. Um furo que sai da peça é omitido do modelo (com aviso), como na tela.
 
 ## Notas técnicas
 - **Kerf**: com "Compensar kerf" ligado, contornos externos crescem kerf/2 e furos diminuem kerf/2, para a peça sair na medida nominal depois do corte.
@@ -70,6 +75,8 @@ Estrutura do projeto:
 - `app.js` — estado da configuração, ligação dos controles, exportação de arquivos.
 - `cutlist.js` — regras da lista de corte (normalização, peças excluídas, o que entra no plano). Sem dependências, testável em Node.
 - `geometry.js` — toda a geometria (dentes, furos), preparação do plano de corte e exportação SVG/DXF/CSV. Sem dependências.
+- `model3d.js` — modelo 3D para CAD (sólidos STEP, malhas STL e 3MF) a partir do projeto salvo. Usa `geometry.js`, sem outras dependências, no navegador e no Node. Tem uma cópia dos padrões da caixa de `app.js` (`boxDefaults`); campo novo da caixa entra nos dois.
+- `tools/box3d.js` — linha de comando que usa o `model3d.js`; `modelo3d.html` — página não divulgada com a mesma função.
 - `packing/` — motor do plano de corte (estratégias, classificação, busca, Web Worker). Sem dependências; ver [docs/motor.md](docs/motor.md).
 - `view3d.js` — visualização 3D (usa `vendor/three.min.js`).
 - `tour.js` — tour guiado (usa `vendor/driver.js.iife.js`). Abre sozinho na primeira visita; para desligar, troque `AUTO_FIRST_VISIT` para `false` no início do arquivo.
