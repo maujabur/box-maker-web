@@ -208,4 +208,6 @@ Ainda sem decisão nem prazo. Entram aqui para não se perderem; cada uma vira d
 - Se o encaixe vale para uma caixa sobre outra do mesmo modelo, ou também entre modelos diferentes.
 - Efeito no plano de corte: as peças ganham dentes mais longos, então o retângulo envolvente cresce. O motor não muda (usa só o retângulo envolvente).
 
+**Atualização.** Esta ideia foi desenhada em [fundo-apoiado-e-empilhavel.md](fundo-apoiado-e-empilhavel.md) (fase 2 de lá), com o fundo apoiado como pré-requisito.
+
 **Relação com as fases.** Mexe em `build()` e nas junções, como a Fase E (dentes por face, etapa 2). Provavelmente deve ser desenhada junto com ela, para as duas regras de "quem cobre quem" não se contradizerem (ver D12).

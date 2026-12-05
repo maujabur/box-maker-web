@@ -72,8 +72,23 @@
       <select data-k="bottomMode">
         <option value="wallTabs">Por fora: cobre as paredes (dentes das paredes atravessam o fundo)</option>
         <option value="plateTabs">Por dentro: entre as paredes (dentes do fundo entram nas paredes)</option>
+        <option value="plateWindows">Fundo apoiado: por dentro, com os dentes em janelas nas paredes</option>
       </select>
     </label>
+    <div class="grid g2">
+      <label>Saia sob o fundo (mm)<input type="number" step="any" min="0" data-k="bottomSkirt"
+        title="Fundo apoiado: altura da parede abaixo do fundo. 0 = igual à espessura (mínimo)."></label>
+      <label>Ajuste da janela (mm)<input type="number" step="any" data-k="windowFit"
+        title="Fundo apoiado: diferença entre a espessura do fundo e a altura da janela. Positivo = aperto. Zero = nominal. Negativo = folga."></label>
+    </div>
+    <label class="check"><input type="checkbox" data-k="stackable"
+      title="Dentes no topo das paredes e entalhes na base da saia, para empilhar caixas iguais. Só no fundo apoiado."> Empilhável (só no fundo apoiado)</label>
+    <div class="grid g2">
+      <label>Altura do dente de empilhar (mm)<input type="number" step="any" min="0" data-k="stackHeight"
+        title="Quanto os dentes do topo passam da parede (e da tampa, se houver). 0 = igual à espessura."></label>
+      <label>Folga de altura (mm)<input type="number" step="any" min="0" data-k="stackGap"
+        title="Somada à profundidade dos entalhes da base, para a caixa de cima apoiar nos ombros das paredes e não nas pontas dos dentes."></label>
+    </div>
     <label class="check"><input type="checkbox" data-k="lidEnabled"> Tem tampa</label>
     <div id="lid-opts">
       <label class="wide">Posição da tampa

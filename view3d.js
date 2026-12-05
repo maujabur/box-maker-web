@@ -13,14 +13,14 @@
   const toThree = v => [v[0], v[2], -v[1]];
 
   // Para cada peça: imagens dos eixos locais (a, b) e da extrusão (k), e origem, no sistema da caixa.
-  function placement(name, W, D, H, t) {
+  function placement(name, W, D, H, t, bz, lz) {
     switch (name) {
       case 'front':  return { a: [1, 0, 0], b: [0, 0, 1], k: [0, 1, 0], o: [0, 0, 0] };
       case 'back':   return { a: [1, 0, 0], b: [0, 0, 1], k: [0, 1, 0], o: [0, D - t, 0] };
       case 'left':   return { a: [0, 1, 0], b: [0, 0, 1], k: [1, 0, 0], o: [0, 0, 0] };
       case 'right':  return { a: [0, 1, 0], b: [0, 0, 1], k: [1, 0, 0], o: [W - t, 0, 0] };
-      case 'bottom': return { a: [1, 0, 0], b: [0, 1, 0], k: [0, 0, 1], o: [0, 0, 0] };
-      case 'lid':    return { a: [1, 0, 0], b: [0, 1, 0], k: [0, 0, 1], o: [0, 0, H - t] };
+      case 'bottom': return { a: [1, 0, 0], b: [0, 1, 0], k: [0, 0, 1], o: [0, 0, bz || 0] };
+      case 'lid':    return { a: [1, 0, 0], b: [0, 1, 0], k: [0, 0, 1], o: [0, 0, lz != null ? lz : H - t] };
     }
     return null;
   }
@@ -38,6 +38,7 @@
   }
 
   function holeInside(h, w, hgt) {
+    if (h.pts) return h.pts.every(q => q[0] > 0 && q[0] < w && q[1] > 0 && q[1] < hgt);
     const th = (h.ang * Math.PI) / 180;
     const hx = ((h.len - h.wid) / 2) * Math.abs(Math.cos(th)) + h.wid / 2;
     const hy = ((h.len - h.wid) / 2) * Math.abs(Math.sin(th)) + h.wid / 2;
@@ -45,6 +46,7 @@
   }
 
   function holePoints(h) {
+    if (h.pts) return h.pts.map(q => new T.Vector2(q[0], q[1]));
     const r = h.wid / 2, half = Math.max((h.len - h.wid) / 2, 0);
     const th = (h.ang * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th);
     const pts = [];
@@ -166,11 +168,11 @@
     function update(res, view, dist) {
       const away = +dist || 0;
       clearGroup();
-      const { W, D, H, t } = res.dims;
+      const { W, D, H, t, bottomZ, lidZ } = res.dims;
       const m4 = new T.Matrix4();
       let order = 0;
       for (const p of res.panels) {
-        const pl = placement(p.name, W, D, H, t);
+        const pl = placement(p.name, W, D, H, t, bottomZ, lidZ);
         if (!pl) continue;
         const v = (view && view[p.name]) || { mode: 'solid', color: '#e0c48f' };
 

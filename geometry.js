@@ -226,6 +226,26 @@
     return outer ? 'overlay' : 'inset';
   }
 
+  // Modo do fundo: 'wallTabs' (por fora), 'plateTabs' (por dentro) ou 'plateWindows' (por dentro, apoiado).
+  function bottomState(cfg) {
+    return cfg.bottomMode === 'plateWindows' ? 'plateWindows' : cfg.bottomMode === 'plateTabs' ? 'plateTabs' : 'wallTabs';
+  }
+  // Empilhável (só com o fundo apoiado): dentes de altura e no topo das paredes e entalhes de profundidade
+  // e + folga na base da saia. e = 0 ou vazio: a espessura. Fora do fundo apoiado a opção é ignorada.
+  function stackOf(cfg) {
+    if (!cfg.stackable || bottomState(cfg) !== 'plateWindows') return { on: false, e: 0, gap: 0, notch: 0 };
+    const e = +cfg.stackHeight > 0 ? +cfg.stackHeight : +cfg.t;
+    const gap = +cfg.stackGap > 0 ? +cfg.stackGap : 0;
+    return { on: true, e, gap, notch: e + gap };
+  }
+  // Saia (fundo apoiado): parede abaixo do fundo, ponte de material sob a janela. Vazio/0 = a espessura;
+  // empilhável: a saia também abriga os entalhes, então o padrão é entalhe + ponte de uma espessura sob a janela.
+  function skirtOf(cfg) {
+    if (+cfg.bottomSkirt > 0) return +cfg.bottomSkirt;
+    const st = stackOf(cfg), wf = isFinite(+cfg.windowFit) ? +cfg.windowFit : 0;
+    return st.on ? st.notch + (+cfg.t) + Math.max(0, -wf / 2) : +cfg.t;
+  }
+
   // Sentido do deslocamento horizontal (+ = direita), visto de fora, de pé diante do lado.
   const SIDE_SU = { front: 1, back: -1, left: -1, right: 1 };
   const SIDES = ['front', 'back', 'left', 'right'];
@@ -243,14 +263,20 @@
     const comp = cfg.kerfComp ? kerf / 2 : 0;
     let W = +cfg.W, D = +cfg.D, H = +cfg.H;
     const lid = lidState(cfg);
-    const bot = cfg.bottomMode === 'plateTabs' ? 'plateTabs' : 'wallTabs';
+    const botMode = bottomState(cfg);
+    const windows = botMode === 'plateWindows';
+    const bot = windows ? 'plateTabs' : botMode; // o fundo apoiado usa os dentes do "por dentro"; as paredes ganham janelas
+    const skirt = windows ? skirtOf(cfg) : 0;
+    const st = stackOf(cfg), stE = st.e;
+    // ajuste da altura da janela (positivo = aperto, negativo = folga), independente do aperto lateral
+    const winFit = windows ? (isFinite(+cfg.windowFit) ? +cfg.windowFit : 0) : 0;
     // Recuo da tampa: desloca para dentro o retângulo-guia (fundo dos recessos / base dos dentes)
     // da tampa. guia = medida - 2*(t + recuo). Recuo 0 = antiga tampa lisa por dentro.
     // O tamanho da tampa (ponta dos dentes) não muda. Não pode ser negativo (erro abaixo).
     const cl = +cfg.lidClearance || 0;
     const lg = t + cl;
     const hasLid = lid !== 'none';
-    if (cfg.dimMode === 'inner') { W += 2 * t; D += 2 * t; H += t + (hasLid ? t : 0); }
+    if (cfg.dimMode === 'inner') { W += 2 * t; D += 2 * t; H += t + skirt + stE + (hasLid ? t : 0); }
     if (!(t > 0)) throw fail('Espessura inválida.', ['t']);
     if (W < 4 * t || D < 4 * t || H < 4 * t) {
       throw fail('Dimensões muito pequenas para a espessura.', ['t'].concat(W < 4 * t ? ['W'] : [], D < 4 * t ? ['D'] : [], H < 4 * t ? ['H'] : []));
@@ -266,8 +292,10 @@
     const warnings = [];
     const warn = (level, text, ref) => warnings.push(Object.assign({ level, text }, ref));
     const info = [];
-    const zlo = bot === 'plateTabs' ? 0 : t;
-    const zhi = (lid === 'wallTabs' || lid === 'overlay') ? H - t : H;
+    const zlo = bot === 'wallTabs' ? t : 0;
+    if (st.on && hasLid && lid !== 'wallTabs') throw fail('Empilhável com tampa só funciona com a tampa por fora e com dentes (os dentes atravessam a tampa).', ['stackable', 'lidPos', 'lidTeeth']);
+    if (cfg.stackable && windows && +cfg.stackGap < 0) throw fail('A folga do empilhamento não pode ser negativa.', ['stackGap']);
+    const zhi = ((lid === 'wallTabs' || lid === 'overlay') ? H - t : H) - stE;
     if (hasLid && cl < 0) throw fail('Recuo da tampa não pode ser negativo.', ['lidClearance']);
     // raio dos cantos da tampa (0 ou ausente = cantos vivos; o padrão de 2 mm é do app, ver app.js)
     const rLid = +cfg.lidRadius || 0;
@@ -276,12 +304,18 @@
       if (W - 2 * lg <= 0 || D - 2 * lg <= 0) throw fail('Recuo da tampa grande demais: o retângulo-guia da tampa não tem tamanho.', ['lidClearance', 'W', 'D', 't']);
     }
     if (zhi - zlo < 2 * t) throw fail('Altura insuficiente para os dentes verticais.', ['H', 't', 'bottomMode', 'lidPos']);
+    if (windows) {
+      if (skirt < t - 1e-9) throw fail('A saia do fundo apoiado não pode ser menor que a espessura (ponte de material sob a janela).', ['bottomSkirt', 't']);
+      if (st.on && skirt + winFit / 2 - st.notch < t - 1e-9) throw fail('Saia pequena para o empilhável: entre o entalhe da base e a janela deve sobrar pelo menos uma espessura de parede.', ['bottomSkirt', 'stackHeight', 'stackGap', 't']);
+      if (zhi - (skirt + t) < 2 * t) throw fail('Altura insuficiente para o fundo apoiado: sobra menos de duas espessuras acima do fundo.', ['H', 't', 'bottomSkirt']);
+    }
 
     const cMain = +cfg.chamfer || 0, cLid = +cfg.chamferLid || 0;
 
     // divisões (número ímpar, pontas lisas) e largura real, por eixo
     const minC = 2 * t;                       // canto mínimo geral: zona da peça vizinha + ponte
     const minCL = 2 * t + Math.max(cl, 0);    // arestas da tampa: o recuo aprofunda a zona
+    const minCv = Math.max(minC, H - zhi + t); // arestas verticais: os dentes não podem chegar à zona dos dentes do topo
     const mkDiv = (L, tooth, mc, nome, keys) => {
       const d = toothLayout(L, tooth, mc);
       if (d.adj) warn('warn', `${nome}: dente de ${tooth} mm não cabe em ${L.toFixed(1)} mm com canto mínimo de ${mc.toFixed(1)} mm; usando ${d.m.toFixed(2)} mm.`, { keys });
@@ -289,15 +323,18 @@
       return { n: d.n, L, w: d.m, c: d.c };
     };
     const divs = {
-      vert: mkDiv(H, tv, minC, 'Arestas verticais', ['toothVert', 'H', 't']),
+      vert: mkDiv(H, tv, minCv, 'Arestas verticais', ['toothVert', 'H', 't']),
       baseX: mkDiv(W, tbx, minC, 'Fundo X', ['toothBaseX', 'W', 't']), baseY: mkDiv(D, tby, minC, 'Fundo Y', ['toothBaseY', 'D', 't']),
       lidX: null, lidY: null,
     };
-    if (lid === 'wallTabs' || lid === 'plateTabs') { divs.lidX = mkDiv(W, tlx, minCL, 'Tampa X', ['toothLidX', 'W', 't', 'lidClearance']); divs.lidY = mkDiv(D, tly, minCL, 'Tampa Y', ['toothLidY', 'D', 't', 'lidClearance']); }
+    const lidNm = hasLid ? 'Tampa' : 'Empilhar';
+    if (lid === 'wallTabs' || lid === 'plateTabs' || st.on) { divs.lidX = mkDiv(W, tlx, minCL, lidNm + ' X', ['toothLidX', 'W', 't', 'lidClearance']); divs.lidY = mkDiv(D, tly, minCL, lidNm + ' Y', ['toothLidY', 'D', 't', 'lidClearance']); }
     const fmt = (nm, d) => `${nm}: ${d.n} divisões, ${(d.n - 1) / 2} dentes de ${d.w.toFixed(2)} mm, cantos de ${d.c.toFixed(2)} mm`;
     info.push(fmt('Arestas verticais (Z)', divs.vert));
     info.push(fmt('Fundo X', divs.baseX) + '; ' + fmt('Y', divs.baseY));
-    if (divs.lidX) info.push(fmt('Tampa X', divs.lidX) + '; ' + fmt('Y', divs.lidY));
+    if (windows) info.push(`Fundo apoiado: saia de ${skirt.toFixed(2)} mm sob o fundo; janelas de ${(t - winFit).toFixed(2)} mm de altura nas paredes.`);
+    if (st.on) info.push(`Empilhável: dentes de ${stE.toFixed(2)} mm acima das paredes${hasLid ? ' e da tampa' : ''}, entalhes de ${st.notch.toFixed(2)} mm na base; passo de empilhamento ${(H - stE).toFixed(2)} mm.`);
+    if (divs.lidX) info.push(fmt(lidNm + ' X', divs.lidX) + '; ' + fmt('Y', divs.lidY));
     // chanfro maior que o possível: o desenho usa o limite (profundidade do encaixe e metade do dente,
     // descontada a folga/aperto), o valor digitado não muda; aqui só avisamos.
     const chkChamfer = (nome, c, d, w, e, keys) => {
@@ -308,12 +345,14 @@
     chkChamfer('Chanfro geral (fundo X)', cMain, t, divs.baseX.w, fit / 4, ['chamfer', 'toothBaseX', 'fit']);
     chkChamfer('Chanfro geral (fundo Y)', cMain, t, divs.baseY.w, fit / 4, ['chamfer', 'toothBaseY', 'fit']);
     if (divs.lidX) {
-      chkChamfer('Chanfro da tampa X', cLid, Math.min(t, lg), divs.lidX.w, fitLid / 4, ['chamferLid', 'toothLidX', 'lidFit']);
-      chkChamfer('Chanfro da tampa Y', cLid, Math.min(t, lg), divs.lidY.w, fitLid / 4, ['chamferLid', 'toothLidY', 'lidFit']);
+      const dLid = hasLid ? Math.min(t, lg) : stE;
+      chkChamfer(`Chanfro ${hasLid ? 'da tampa' : 'do encaixe de empilhar'} X`, cLid, dLid, divs.lidX.w, fitLid / 4, ['chamferLid', 'toothLidX', 'lidFit']);
+      chkChamfer(`Chanfro ${hasLid ? 'da tampa' : 'do encaixe de empilhar'} Y`, cLid, dLid, divs.lidY.w, fitLid / 4, ['chamferLid', 'toothLidY', 'lidFit']);
     }
     // aresta horizontal de uma parede (junção com fundo ou tampa)
-    const wallEdge = (state, len, tooth, chamfer, mc, fitHere) => {
+    const wallEdge = (state, len, tooth, chamfer, mc, fitHere, depth) => {
       const full = { fullA: 0, fullB: len, minC: mc };
+      if (depth != null) full.depth = depth;
       if (state === 'wallTabs') return Object.assign({ mode: 'tab', a: t, b: len - t, tooth, chamfer, fit: fitHere }, full);
       if (state === 'plateTabs') return Object.assign({ mode: 'slot', a: t, b: len - t, tooth, chamfer, fit: fitHere }, full);
       return null;
@@ -334,28 +373,51 @@
       return { rect: { x0: 0, y0: 0, x1: W, y1: D }, edges: {} };
     };
 
+    // base da parede: fundo apoiado = reta (o encaixe é por janelas) ou, empilhável, com entalhes para os dentes da caixa de baixo
+    const botEdge = (len, tooth, toothS) => (windows
+      ? (st.on ? wallEdge('plateTabs', len, toothS, cLid, minCL, fitLid, st.notch) : null)
+      : wallEdge(bot, len, tooth, cMain, minC, fit));
+    // topo da parede: dentes da tampa (mais longos se empilhável) ou, sem tampa, só os dentes de empilhar
+    const topEdge = (len, tooth) => (hasLid
+      ? wallEdge(lid, len, tooth, cLid, minCL, fitLid, st.on ? t + stE : undefined)
+      : (st.on ? wallEdge('wallTabs', len, tooth, cLid, minCL, fitLid, stE) : null));
+    // Janelas do fundo apoiado (coordenadas locais da parede, x ao longo da peça e y = altura): uma por dente do
+    // fundo, nas mesmas posições. Largura = dente − fit/2 (aperto lateral); altura = t − windowFit, centrada na
+    // espessura do fundo (que fica em z = saia).
+    const winRects = (div) => {
+      const out = [];
+      const fq = fit / 4;
+      const e = Math.min(fq, div.w / 2 - 0.05);
+      const z0 = skirt + winFit / 2, z1 = skirt + t - winFit / 2;
+      for (let i = 1; i < div.n - 1; i += 2) {
+        const a = div.c + (i - 1) * div.w, b = a + div.w;
+        out.push([[a + e, z0], [b - e, z0], [b - e, z1], [a + e, z1]]);
+      }
+      return out;
+    };
     const specs = [];
     const yWall = (name) => ({
       name, w: W, h: H,
       rect: { x0: 0, y0: zlo, x1: W, y1: zhi },
       edges: {
-        bottom: wallEdge(bot, W, tbx, cMain, minC, fit),
-        top: hasLid ? wallEdge(lid, W, tlx, cLid, minCL, fitLid) : null,
-        left: { mode: 'slot', a: zlo, b: zhi, tooth: tv, chamfer: cMain, fit, fullA: 0, fullB: H, minC },
-        right: { mode: 'slot', a: zlo, b: zhi, tooth: tv, chamfer: cMain, fit, fullA: 0, fullB: H, minC },
+        bottom: botEdge(W, tbx, tlx),
+        top: topEdge(W, tlx),
+        left: { mode: 'slot', a: zlo, b: zhi, tooth: tv, chamfer: cMain, fit, fullA: 0, fullB: H, minC: minCv },
+        right: { mode: 'slot', a: zlo, b: zhi, tooth: tv, chamfer: cMain, fit, fullA: 0, fullB: H, minC: minCv },
       },
     });
     const xWall = (name) => ({
       name, w: D, h: H,
       rect: { x0: t, y0: zlo, x1: D - t, y1: zhi },
       edges: {
-        bottom: wallEdge(bot, D, tby, cMain, minC, fit),
-        top: hasLid ? wallEdge(lid, D, tly, cLid, minCL, fitLid) : null,
-        left: { mode: 'tab', a: zlo, b: zhi, tooth: tv, chamfer: cMain, fit, fullA: 0, fullB: H, minC },
-        right: { mode: 'tab', a: zlo, b: zhi, tooth: tv, chamfer: cMain, fit, fullA: 0, fullB: H, minC },
+        bottom: botEdge(D, tby, tly),
+        top: topEdge(D, tly),
+        left: { mode: 'tab', a: zlo, b: zhi, tooth: tv, chamfer: cMain, fit, fullA: 0, fullB: H, minC: minCv },
+        right: { mode: 'tab', a: zlo, b: zhi, tooth: tv, chamfer: cMain, fit, fullA: 0, fullB: H, minC: minCv },
       },
     });
-    specs.push(yWall('front'), yWall('back'), xWall('left'), xWall('right'));
+    const withWin = (sp, div) => { if (windows) sp.windows = winRects(div); return sp; };
+    specs.push(withWin(yWall('front'), divs.baseX), withWin(yWall('back'), divs.baseX), withWin(xWall('left'), divs.baseY), withWin(xWall('right'), divs.baseY));
     const pb = plate(bot, tbx, tby, cMain, 0, minC, fit);
     specs.push({ name: 'bottom', w: W, h: D, rect: pb.rect, edges: pb.edges });
     if (hasLid) {
@@ -386,7 +448,8 @@
         if (rr.radius < rLid - 1e-9) warn('info', `Cantos da tampa: raio de ${rLid} mm não cabe ao lado dos dentes; desenhado com ${rr.radius.toFixed(2)} mm.`, { keys: ['lidRadius'] });
       }
       const poly = offsetPoly(nominal, comp);
-      const holes = [];
+      // janelas do fundo apoiado: o contorno de corte encolhe o kerf/2 por lado (como nos furos oblongos)
+      const holes = (sp.windows || []).map(r => ({ pts: offsetPoly(r, -comp) }));
       const isWall = SIDES.indexOf(sp.name) >= 0;
       // Paredes: um conjunto de furos. Tampa/fundo: um conjunto por lado.
       const entries = isWall ? [{ key: sp.name, side: sp.name }] : SIDES.map(sd => ({ key: sp.name + '_' + sd, side: sd }));
@@ -398,6 +461,9 @@
         // faixa de encaixe junto à borda da peça (a referência dos furos é a borda da caixa).
         // Na tampa (exceto lisa por fora), a faixa é espessura + recuo.
         const zone = (sp.name === 'lid' && lid !== 'overlay') ? lg : t;
+        // paredes com fundo apoiado: a faixa de baixo cobre a saia e a janela
+        const zoneLo = (isWall && windows) ? skirt + t - winFit / 2 : zone;
+        const zoneHi = isWall ? Math.max(zone, H - zhi) : zone; // empilhável: o corpo da parede termina abaixo dos dentes do topo
         let hi = -1;
         for (const h of face.holes || []) {
           hi++;
@@ -422,11 +488,11 @@
             const pos = `horizontal ${xx.toFixed(0)}, vertical ${y.toFixed(0)}`;
             if (cx - hx < -EPS || cx + hx > sp.w + EPS || cy - hy < -EPS || cy + hy > sp.h + EPS) {
               warn('warn', `${tag}: furo (${pos}) é maior que a peça ou sai dela; o desenho não foi corrigido.`, { face: en.key, hole: hi });
-            } else if (cx - hx < zone - EPS || cx + hx > sp.w - zone + EPS || cy - hy < zone - EPS || cy + hy > sp.h - zone + EPS) {
-              warn('warn', `${tag}: furo (${pos}) invade a faixa de encaixe (${zone} mm da borda).`, { face: en.key, hole: hi });
+            } else if (cx - hx < zone - EPS || cx + hx > sp.w - zone + EPS || cy - hy < zoneLo - EPS || cy + hy > sp.h - zoneHi + EPS) {
+              warn('warn', `${tag}: furo (${pos}) invade a faixa de encaixe (${zone} mm da borda${zoneLo !== zone ? `, ${+zoneLo.toFixed(2)} mm embaixo, por causa da saia e da janela` : ""}).`, { face: en.key, hole: hi });
             }
             // escala que faz caber na área útil com o mesmo centro (só possível se o centro estiver nela)
-            const ax = Math.min(cx - zone, sp.w - zone - cx), ay = Math.min(cy - zone, sp.h - zone - cy);
+            const ax = Math.min(cx - zone, sp.w - zone - cx), ay = Math.min(cy - zoneLo, sp.h - zoneHi - cy);
             if (ax <= 0 || ay <= 0) fixable = false;
             else fixK = Math.min(fixK, ax / hx, ay / hy);
             const L2 = Math.max(len - (cfg.kerfComp ? kerf : 0), 0.1);
@@ -448,7 +514,7 @@
       return { name: sp.name, label: FACE_NAME[sp.name], w: sp.w, h: sp.h, nominal, poly, holes };
     });
 
-    return { panels, warnings, info, lidInfo, divs, holeFixes, dims: { W, D, H, t } };
+    return { panels, warnings, info, lidInfo, divs, holeFixes, dims: { W, D, H, t, bottomZ: skirt, lidZ: H - t - stE, stackE: stE } };
   }
 
   // ---------- layout na chapa ----------
@@ -460,6 +526,16 @@
   }
 
   const rot90 = p => [-p[1], p[0]];
+
+  // Furos de uma peça: oblongo { cx, cy, len, wid, ang } ou polígono { pts: [[x, y], ...] } (janelas do fundo apoiado).
+  const rotHole = h => {
+    if (h.pts) return { pts: h.pts.map(rot90) };
+    const c = rot90([h.cx, h.cy]);
+    return Object.assign({}, h, { cx: c[0], cy: c[1], ang: h.ang + 90 });
+  };
+  const moveHole = (h, dx, dy) => (h.pts
+    ? { pts: h.pts.map(q => [q[0] + dx, q[1] + dy]) }
+    : Object.assign({}, h, { cx: h.cx + dx, cy: h.cy + dy }));
 
   /*
    * Plano de corte. A otimização fica nos módulos packing/*.js (motor, estratégias, busca); aqui só se
@@ -517,7 +593,7 @@
   function shapeSig(p) {
     const f = v => Math.round(v * 100);
     return p.poly.map(q => f(q[0]) + ',' + f(q[1])).join(';') + '|' +
-      (p.holes || []).map(h => [h.cx, h.cy, h.len, h.wid, h.ang].map(f).join(',')).join(';');
+      (p.holes || []).map(h => (h.pts ? 'p' + h.pts.map(q => f(q[0]) + ',' + f(q[1])).join(' ') : [h.cx, h.cy, h.len, h.wid, h.ang].map(f).join(','))).join(';');
   }
 
   // lista de caixas da entrada (ver planSetup)
@@ -574,10 +650,10 @@
     const pieces = everyPiece.filter(fitsEmpty), tooBig = everyPiece.filter(pc => !fitsEmpty(pc));
     const mkItem = (pc, rot, ox, oy) => {
       let poly = pc.p.poly.map(q => [q[0], q[1]]);
-      let holes = pc.p.holes.map(h => Object.assign({}, h));
+      let holes = pc.p.holes;
       if (rot) {
         poly = poly.map(rot90);
-        holes = holes.map(h => { const c = rot90([h.cx, h.cy]); return Object.assign(h, { cx: c[0], cy: c[1], ang: h.ang + 90 }); });
+        holes = holes.map(rotHole);
       }
       const b = bbox(poly);
       const dx = ox - b.x0, dy = oy - b.y0;
@@ -586,7 +662,7 @@
         name: pc.name, label: pc.label, box: pc.box, job: pc.job, entry: jobs[pc.job].id, piece: pc.p.name,
         rotated: !!rot, grained: grain !== 'none' && pc.g !== 'none',
         poly: poly.map(q => [q[0] + dx, q[1] + dy]),
-        holes: holes.map(h => Object.assign(h, { cx: h.cx + dx, cy: h.cy + dy })),
+        holes: holes.map(h => moveHole(h, dx, dy)),
         cx: ox + (b.x1 - b.x0) / 2, cy: oy + (b.y1 - b.y0) / 2, w: pc.p.w, h: pc.p.h,
       };
     };
@@ -652,7 +728,7 @@
       for (const it of sh.items) {
         items.push(Object.assign({}, it, {
           poly: it.poly.map(q => [q[0], q[1] + y0]),
-          holes: it.holes.map(h => Object.assign({}, h, { cy: h.cy + y0 })),
+          holes: it.holes.map(h => moveHole(h, 0, y0)),
           cy: it.cy + y0,
         }));
       }
@@ -669,6 +745,7 @@
     return 'M' + poly.map(p => f(p[0]) + ' ' + f(p[1])).join(' L') + ' Z';
   }
   function holePath(h) {
+    if (h.pts) return polyPath(h.pts);
     if (h.len - h.wid < 0.01) {
       const r = h.wid / 2;
       return `M${f(h.cx - r)} ${f(h.cy)} A${f(r)} ${f(r)} 0 1 1 ${f(h.cx + r)} ${f(h.cy)} A${f(r)} ${f(r)} 0 1 1 ${f(h.cx - r)} ${f(h.cy)} Z`;
@@ -768,7 +845,9 @@
     for (const it of lay.items) {
       poly(it.poly.map(p => [p[0], p[1], 0]));
       for (const h of it.holes) {
-        if (h.len - h.wid < 0.01) {
+        if (h.pts) {
+          poly(h.pts.map(q => [q[0], q[1], 0]));
+        } else if (h.len - h.wid < 0.01) {
           add(0, 'CIRCLE'); add(8, 'CUT'); add(10, f(h.cx)); add(20, f(h.cy)); add(30, 0); add(40, f(h.wid / 2));
         } else {
           const g = slotGeom(h);
@@ -826,7 +905,7 @@
   function outerDims(cfg) {
     const t = +cfg.t;
     let W = +cfg.W, D = +cfg.D, H = +cfg.H;
-    if (cfg.dimMode === 'inner') { W += 2 * t; D += 2 * t; H += t + (lidState(cfg) !== 'none' ? t : 0); }
+    if (cfg.dimMode === 'inner') { W += 2 * t; D += 2 * t; H += t + (bottomState(cfg) === 'plateWindows' ? skirtOf(cfg) + stackOf(cfg).e : 0) + (lidState(cfg) !== 'none' ? t : 0); }
     return { W, D, H };
   }
 

@@ -20,7 +20,7 @@ O projeto fica salvo automaticamente no navegador (localStorage). Use **Salvar p
 
 ## O que dá para configurar
 1. **Dimensões e material** — comprimento, largura, altura (externas ou internas), espessura, kerf e interferência geral.
-2. **Fundo e tampa** — por fora (cobre as paredes) ou por dentro (entre as paredes), com ou sem dentes; recuo, ajuste (aperto ou folga) e raio dos cantos (padrão 2 mm; 0 = cantos vivos) específicos da tampa.
+2. **Fundo e tampa** — por fora (cobre as paredes), por dentro (entre as paredes) ou fundo apoiado (por dentro, com os dentes do fundo em janelas fechadas nas paredes, sobre uma saia de parede que segura o peso), com ou sem dentes; opção de caixa empilhável (só no fundo apoiado): dentes no topo das paredes e entalhes na base, com ou sem tampa, para encaixar caixas com os mesmos dentes de tampa; recuo, ajuste (aperto ou folga) e raio dos cantos (padrão 2 mm; 0 = cantos vivos) específicos da tampa.
 3. **Dentes de encaixe** — largura (ou número de divisões) por eixo, independente para arestas verticais, fundo (X/Y) e tampa (X/Y); chanfro nos dois lados do encaixe.
 4. **Furos oblongos** — por parede, e por lado (frente/trás/esquerda/direita) na tampa e no fundo; espelhamento e centralização automática.
 5. **Veio das peças** — direção do veio de cada peça (é da caixa: vai junto para a lista de corte).

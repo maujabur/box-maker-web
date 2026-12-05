@@ -12,6 +12,7 @@ node --test tests/cutlist.test.js
 | Camada | Arquivos | O que testa |
 |---|---|---|
 | Geometria | `geometry.js`, `tests/layout.test.js`, `tests/list.test.js` | Peças, dentes, plano de corte, SVG/DXF/CSV |
+| Fundo apoiado e empilhável | `geometry.js`, `tests/windows.test.js`, `tests/stack.test.js` | Janelas e dentes alinhados, saia, medidas internas, entalhes do empilhável, modos antigos inalterados |
 | Motor do plano | `packing/`, `tests/engine.test.js`, `search`, `refine`, `rects`, `strategies` | Validade, ótimos conhecidos, modos |
 | **Regras da lista de corte** | `cutlist.js`, `tests/cutlist.test.js` | Normalização, exclusões, o que entra no plano, chave de recálculo |
 | Interface | `app.js`, `index.html`, `style.css` | Ainda sem testes automáticos (ver abaixo) |
